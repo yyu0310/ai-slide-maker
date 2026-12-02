@@ -43,7 +43,7 @@ Finish the outline before you make slides. This is the cheapest point to change 
 1. Work through the outline one part at a time, and export after each part to look at the overview image.
 2. Put what you will say in the speaker notes. Keep only what the audience needs on the slide.
 3. Save images in `assets/` as `p{page}_{topic}.png`.
-4. After the first draft, run `/ai-slide-maker:review`. Three kinds of reader find problems, and you decide what to do with each one.
+4. After the first draft, run `/ai-slide-maker:review`. Four kinds of reader find problems, and you decide what to do with each one.
 5. Finish with `/ai-slide-maker:export`, which checks the deck before it exports.
 
 For a shorter slot, wait until the full deck is stable, then copy it and cut the copy down. Leave the full deck alone.

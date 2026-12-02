@@ -1,6 +1,6 @@
 # AI Slide Maker
 
-> A Claude Code plugin that makes slide decks from a topic and changes any slide by plain-language request. A deck is one Markdown file, rendered with Marp. It checks each deck for cut-off content and leftovers before export, and reviews it with three kinds of reader.
+> A Claude Code plugin that makes slide decks from a topic and changes any slide by plain-language request. A deck is one Markdown file, rendered with Marp. It checks each deck for cut-off content and leftovers before export, and reviews it with four kinds of reader.
 
 Commands: /ai-slide-maker:new, /ai-slide-maker:review, /ai-slide-maker:export. Changes to a deck need no command.
 

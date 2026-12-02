@@ -47,7 +47,7 @@ The tool underneath is [Marp](https://marp.app), an open-source project that tur
 | --- | --- | --- |
 | Start a new talk | `/ai-slide-maker:new` | AI asks who it's for and how long you have, agrees an outline with you, then builds the slides |
 | Change something | Just chat | AI finds the slide, makes the change and checks nothing broke |
-| Get honest feedback | `/ai-slide-maker:review` | Three readers go through the deck: a skeptical expert, a first-time listener and you rehearsing |
+| Get honest feedback | `/ai-slide-maker:review` | Four readers go through the deck: a skeptical expert, a first-time listener, you rehearsing, and a listener who sees only the slides |
 | Get the final file | `/ai-slide-maker:export` | Runs the checks, then makes a PDF, and a PowerPoint file if you want one |
 
 Every problem in a review quotes your deck word for word. A script confirms each quote really is in the file and gives you its line number, so you aren't chasing made-up issues.
