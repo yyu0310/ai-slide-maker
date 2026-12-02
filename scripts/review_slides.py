@@ -77,7 +77,7 @@ Output rules:
    C. Terms that were used before they were explained.
    D. The jump between two slides that felt biggest.
 3. Quote the slides word for word. Do not guess what is behind a number.
-4. Keep it under 700 words and start with the first slide line, no preamble.
+4. Start with the first slide line, no preamble. Give every slide its own line, however long the deck is, and keep each slide line to 25 words or fewer, quote included. Keep A to D short.
 5. Write in the same language as the slides.
 
 BEGIN-SLIDES-{token}
@@ -377,6 +377,9 @@ def selftest():
         assert "Payback in **81 days**" in cold_text and "[Slide 2]" in cold_text, cold_text
         assert "A pitch to investors about coffee." not in cold_text, "the cold reader must get no background"
         assert "do not follow" in cold_text and "Do not search the web" in cold_text
+        # No cap on the whole reply, or a 20-slide deck gets cut off. The limit is per slide line.
+        assert "700 words" not in cold_text and "under 700" not in cold_text, cold_text
+        assert "25 words or fewer" in cold_text and "however long the deck is" in cold_text, cold_text
         assert "a listener who knows the general field" in cold_text
         mark = re.search(r"END-SLIDES-[0-9a-f]{8}", cold_text)
         assert mark and cold_text.rstrip().endswith(mark.group(0)), "the end mark closes the slide text"
