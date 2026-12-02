@@ -11,7 +11,7 @@ The instructions live in `skills/*/SKILL.md`. In those files, `${CLAUDE_PLUGIN_R
 | Start a deck | `skills/new/SKILL.md` |
 | Change a deck | `skills/edit/SKILL.md` |
 | Check and export | `skills/export/SKILL.md` |
-| Three-reader review | `skills/review/SKILL.md` |
+| Four-reader review | `skills/review/SKILL.md` |
 
 ## Layout
 
@@ -61,3 +61,4 @@ python3 scripts/slides.py sheet examples/demo/slides.md
 - The rendered page lives in a temp folder, so `base_tag` points images back at the deck. Without it images fail quietly and `check` measures a shorter page.
 - Every slide in a PPTX has a notes part, even with no notes. `pptx_note_count` reads the text instead of counting files.
 - A slide with `![bg right]` renders as three stacked sections. The probe measures only the content layer.
+- The cold reader's prompt holds only the text the audience sees. `review_slides.py` builds it from `visible_slides`, and the selftest plants canary strings in notes, frontmatter, CSS, file names and alt text to prove none of them reach it. Keep that test when you change the parser.
