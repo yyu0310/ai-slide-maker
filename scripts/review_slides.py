@@ -17,7 +17,9 @@ Usage:
 Exit codes: 0 ok, 1 or 2 usage error, 3 deck or folder not found. Standard library only.
 """
 import argparse
+import contextlib
 import datetime
+import io
 import os
 import re
 import secrets
@@ -82,6 +84,17 @@ BEGIN-SLIDES-{token}
 """
 
 
+def drop_unclosed_comment(block, number):
+    """A <!-- with no --> hides the rest of its slide from the audience, so cut it here too, and say so."""
+    outside_code = slides.blank(slides.FENCE_RE, slides.blank(slides.INLINE_CODE_RE, block))
+    at = outside_code.find("<!--")
+    if at < 0:
+        return block
+    print(f"warning: slide {number} has a <!-- with no -->. Everything after it on that slide is treated as notes "
+          "and left out of the cold reader's text. Close the comment if that is not what you meant.", file=sys.stderr)
+    return block[:at]
+
+
 def visible_slides(deck):
     """The text the audience can see on each slide, one string per slide.
 
@@ -91,8 +104,8 @@ def visible_slides(deck):
     text = deck.lstrip("\ufeff")
     shown = slides.blank(slides.STYLE_RE, slides.visible_text(text)).split("\n")
     out = []
-    for first, last in slides.slide_ranges(text):
-        block = "\n".join(shown[first - 1:last])
+    for number, (first, last) in enumerate(slides.slide_ranges(text), 1):
+        block = drop_unclosed_comment("\n".join(shown[first - 1:last]), number)
         block = slides.IMG_RE.sub("[image]", block)
         block = re.sub(r"<img\b[^>]*>", "[image]", block, flags=re.I)
         block = re.sub(r"<[^>]+>", "", block)
@@ -376,6 +389,24 @@ def selftest():
         assert bad == 1 and "already has a line" in report, report
         bad, report = cold_check(good + "Slide 7｜partly｜nope｜「-」\n")
         assert bad == 1 and "the deck has 2 slides" in report, report
+
+        # A <!-- with no --> hides the rest of its slide from the audience, so the cold reader must not see it either
+        open_deck = ("# Costs\n\nPayback in **81 days** <!-- SCRIPT-CANARY-FOUR starts here\n\nmore of it, SCRIPT-CANARY-FIVE\n\n"
+                     "---\n\n# Rent\n\nRent is **high**\n\n<!-- SCRIPT-CANARY-SIX never closed\n")
+        warned = io.StringIO()
+        with contextlib.redirect_stderr(warned):
+            shown = visible_slides(open_deck)
+            open_prompt = cold_prompt(open_deck, COLD_AUDIENCE, "ab12cd34")
+        assert shown == ["# Costs\n\nPayback in **81 days**", "# Rent\n\nRent is **high**"], shown
+        for c in ("SCRIPT-CANARY-FOUR", "SCRIPT-CANARY-FIVE", "SCRIPT-CANARY-SIX"):
+            assert c not in open_prompt, f"the cold reader can see {c} from an unclosed comment"
+        assert "warning: slide 1 has a <!-- with no -->" in warned.getvalue(), warned.getvalue()
+        assert "warning: slide 2 has a <!-- with no -->" in warned.getvalue(), warned.getvalue()
+        quiet = io.StringIO()
+        with contextlib.redirect_stderr(quiet):
+            code_deck = visible_slides("# Notes\n\nStart a note with `<!--` in your own deck.\n")
+        assert code_deck == ["# Notes\n\nStart a note with `<!--` in your own deck."], code_deck
+        assert quiet.getvalue() == "", "a <!-- inside inline code is plain text, no warning"
     print("selftest OK")
 
 
