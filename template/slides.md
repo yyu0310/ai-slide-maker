@@ -42,6 +42,13 @@ style: |
     font-size: 26px;
     line-height: 1.8;
   }
+  section.statement {
+    text-align: center;
+  }
+  section.statement h1 {
+    font-size: 52px;
+    border-bottom: none;
+  }
   section.top {
     display: flex !important;
     flex-direction: column !important;
@@ -177,6 +184,12 @@ style: |
 - {{Point}}
 
 > {{The one line to remember}}
+
+---
+
+<!-- _class: statement -->
+
+# {{One key sentence, big and centered}}
 
 ---
 

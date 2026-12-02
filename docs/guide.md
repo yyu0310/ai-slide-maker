@@ -13,6 +13,7 @@ This guide covers the judgment calls: when to split a slide, where images go, an
 | New slide | `---` |
 | Cover or closing slide | `<!-- _class: lead -->` |
 | Section divider | `<!-- _class: part -->` |
+| Key point in the middle of the talk: one big sentence, white and centered | `<!-- _class: statement -->` |
 | Start content at the top (slides center it vertically by default) | `<!-- _class: top -->` |
 | Slide with more content | `<!-- _class: dense -->` |
 | Hide the page number | `<!-- _paginate: false -->` |
@@ -24,6 +25,8 @@ This guide covers the judgment calls: when to split a slide, where images go, an
 | Limit image height | `![h:300](./assets/image.png)` |
 | Text left, image right | `![bg right:40% contain](./assets/image.png)` |
 | Two columns | See below |
+
+The colored background belongs to the cover, the section dividers and the closing slide only. A key point or a question to the audience in the middle of the talk uses `statement`, so it doesn't look like a new section.
 
 Two columns need the blank lines shown here:
 
