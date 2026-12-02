@@ -37,6 +37,7 @@ Both run offline in a temp folder. Anything that needs `npx` or a browser is a m
 ```bash
 python3 scripts/slides.py qa examples/demo/slides.md
 python3 scripts/slides.py check examples/demo/slides.md
+python3 scripts/slides.py check examples/demo/slides.md --content-bottom 400   # must exit 4 with a C4 line per slide
 python3 scripts/slides.py export examples/demo/slides.md --pptx
 python3 scripts/slides.py verify examples/demo/slides.md
 python3 scripts/slides.py sheet examples/demo/slides.md

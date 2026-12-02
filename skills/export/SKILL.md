@@ -23,6 +23,8 @@ The first run downloads the slide tool through `npx`. It needs Python 3, Node.js
 
    Q12 means the deck asks for a file outside its own folder, and exporting would copy that file into the PDF. If someone else gave the user this deck, say so clearly and don't export until they have looked at the file.
 
+   If the deck has a background image with a colored band at the bottom, content on the band is not cut off, so `check` stays quiet. Ask the user where the band starts, as a y position in slide pixels (a 16:9 slide is 720 high). Then add `contentBottom: <y>` to the frontmatter, or run `check '<slides.md>' --content-bottom <y>`. `check` reports every slide whose content goes below that line as C4 (exit 4). Without the setting, nothing changes. If the value can't be read, `check` exits 3: fix the value and run it again.
+
 2. Export and verify. Add `--pptx` if the user wants PowerPoint.
 
    ```bash
@@ -42,7 +44,7 @@ The first run downloads the slide tool through `npx`. It needs Python 3, Node.js
 | --- | --- | --- |
 | 0 | Success | Carry on |
 | 2 | `npx` or the browser failed or timed out | Show the error, then check the network and retry with `--timeout 600` |
-| 3 | File missing or not a `.md` | Ask the user for the right file |
+| 3 | File missing, not a `.md`, or a `contentBottom` value that can't be read | Ask the user for the right file or value |
 | 4 | A check found problems | Show them and stop |
 | 5 | `npx` or the browser is missing | Tell the user to install Node.js or Chrome, or set `CHROME_PATH` |
 

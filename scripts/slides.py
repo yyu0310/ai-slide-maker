@@ -6,7 +6,9 @@ The small CLI behind /ai-slide-maker:export. Standard library only.
 Subcommands:
   map <file.md>               List each slide with its line numbers and title
   qa <file.md>                Static checks, no network or browser needed
-  check <file.md>             Render every slide and report content that gets cut off
+  check <file.md> [--content-bottom PX]
+                              Render every slide and report content that gets cut off,
+                              or that runs below PX (or the frontmatter key contentBottom)
   export <file.md> [--pptx]   Export a PDF, and a PPTX on request, with npx @marp-team/marp-cli
   verify <file.md>            Check the exported files exist, are fresh and kept the speaker notes
   sheet <file.md> [--out P]   Render every slide into one overview PNG
@@ -118,6 +120,7 @@ PROBE_RESULT_RE = re.compile(r'<pre id="slides-probe">(.*?)</pre>', re.S)
 # every element against its slide. Background layers are skipped: a slide with
 # ![bg right] renders as three stacked sections and only the content one counts.
 # Under 5px is rendering noise. Under 16px is hard to read when projected.
+# With window.slidesContentBottom set (see the frontmatter key contentBottom), it also finds the lowest visible content.
 PROBE = r"""<pre id="slides-probe"></pre><script>
 addEventListener('load',()=>{document.fonts.ready.then(()=>{
  const svg=document.querySelector('svg[data-marpit-svg]');
@@ -129,7 +132,10 @@ addEventListener('load',()=>{document.fonts.ready.then(()=>{
   const r=sec.getBoundingClientRect();
   const bar=tag=>{const e=sec.querySelector(':scope > '+tag);return e&&e.textContent.trim()?e.getBoundingClientRect():null};
   const hd=bar('header'),ft=bar('footer');
-  let over=null,touch=null,small=null;
+  let over=null,touch=null,small=null,low=null;
+  const cb=window.slidesContentBottom;
+  // The svg is letterboxed in a short window, so k can be off. offsetHeight is the slide's own pixel height.
+  const kc=sec.offsetHeight?sec.offsetHeight/r.height:k;
   sec.querySelectorAll('*').forEach(el=>{
    if(el.closest('header,footer,style,script,svg:not([data-marpit-svg])'))return;
    const b=el.getBoundingClientRect();
@@ -140,10 +146,19 @@ addEventListener('load',()=>{document.fonts.ready.then(()=>{
    if(ownText&&size<16&&(!small||size<small.px))small={px:Math.round(size),text};
    const sides={bottom:b.bottom-r.bottom,top:r.top-b.top,right:b.right-r.right,left:r.left-b.left};
    if(text||el.tagName==='IMG')for(const side in sides){const px=sides[side]*k;if(px>5&&(!over||px>over.px))over={px:Math.round(px),side,text}}
+   if(cb!=null){
+    // Content that can be seen: text (measured per text run), images, boxes with a fill or a bottom border.
+    const cs=getComputedStyle(el);
+    const boxed=cs.backgroundColor!=='rgba(0, 0, 0, 0)'&&cs.backgroundColor!=='transparent'||parseFloat(cs.borderBottomWidth)>0&&cs.borderBottomStyle!=='none';
+    let bottom=null;
+    if(el.tagName==='IMG'||boxed)bottom=b.bottom;
+    if(ownText)for(const n of el.childNodes)if(n.nodeType===3&&n.textContent.trim()){const rg=document.createRange();rg.selectNodeContents(n);const rb=rg.getBoundingClientRect();if(rb.height&&(bottom==null||rb.bottom>bottom))bottom=rb.bottom}
+    if(bottom!=null){const px=(bottom-r.top)*kc;if(px>cb&&(!low||px>low.px))low={px:Math.round(px),text:text||el.tagName.toLowerCase()}}
+   }
    if(ft&&b.bottom>ft.top+1&&b.top<ft.bottom){const px=(b.bottom-ft.top)*k;if(!touch||px>touch.px)touch={px:Math.round(px),bar:'footer',text}}
    if(hd&&b.top<hd.bottom-1&&b.bottom>hd.top){const px=(hd.bottom-b.top)*k;if(!touch||px>touch.px)touch={px:Math.round(px),bar:'header',text}}
   });
-  out.push({over,touch,small});
+  out.push({over,touch,small,low});
  });
  document.getElementById('slides-probe').textContent=JSON.stringify(out);
 });});
@@ -447,6 +462,47 @@ def parse_probe(dom):
         return None
 
 
+CONTENT_BOTTOM_RE = re.compile(r"^contentBottom[ \t]*:[ \t]*['\"]?([^'\"\s#]+)(?:[ \t]*px)?['\"]?[ \t]*(?:#.*)?$", re.M)
+CONTENT_BOTTOM_KEY_RE = re.compile(r"^contentBottom[ \t]*:(.*)$", re.M)
+
+
+def content_bottom_setting(text, cli_value=None):
+    """Return (px or None, error or None). The CLI value wins over the frontmatter key contentBottom.
+
+    contentBottom is the y position, in slide pixels (720 for a 16:9 deck at 1280x720),
+    where visible content must stop, for example the top of a colored band in a background image.
+    Unset means no check, so decks without it behave as before.
+    """
+    if cli_value is not None:
+        raw = str(cli_value)
+        source = "--content-bottom"
+    else:
+        m = FRONTMATTER_RE.match(text.replace("\r\n", "\n"))  # CRLF decks: FRONTMATTER_RE needs \n
+        keys = CONTENT_BOTTOM_KEY_RE.findall(m.group(0)) if m else []
+        source = "frontmatter contentBottom"
+        if not keys:
+            return None, None
+        if len(keys) > 1:
+            return None, f"{source}: written {len(keys)} times, keep one line"
+        found = CONTENT_BOTTOM_RE.match("contentBottom:" + keys[0])
+        if not found:  # the key is written but the value is unreadable: never treat that as unset
+            return None, f"{source}: cannot read {keys[0].strip()!r}, write a number such as 655 or 655px"
+        raw = found.group(1)
+    try:
+        px = float(raw.removesuffix("px"))
+    except ValueError:
+        return None, f"{source}: {raw!r} is not a number of pixels"
+    if not math.isfinite(px) or px <= 0:
+        return None, f"{source}: {raw!r} must be a positive number of pixels"
+    return px, None
+
+
+def probe_body(limit):
+    """The script added before </body>: the probe, plus the content bottom limit when there is one."""
+    setting = f"<script>window.slidesContentBottom={limit};</script>" if limit is not None else ""
+    return setting + PROBE
+
+
 def page_shape(page):
     """Return (slide count, slide width, slide height). The page also holds other svg, such as theme icons."""
     tags = re.findall(r"<svg\b[^>]*\bdata-marpit-svg\b[^>]*>", page)
@@ -597,10 +653,14 @@ def overflow_fix(px, side, view_h):
     return "Split the slide, or cut the text"
 
 
-def cmd_check(path, timeout=CHECK_TIMEOUT):
+def cmd_check(path, timeout=CHECK_TIMEOUT, content_bottom=None):
     err = check_md_file(path)
     if err:
         return err
+    limit, problem = content_bottom_setting(read_text(path), content_bottom)
+    if problem:
+        log(f"ERROR: {problem}")
+        return 3
     chrome = find_chrome()
     if chrome is None:
         log("ERROR: Chrome not found. Install Chrome, or set CHROME_PATH")
@@ -612,10 +672,13 @@ def cmd_check(path, timeout=CHECK_TIMEOUT):
         if rc:
             return rc
         view_h = page_shape(page)[2]
+        if limit is not None and limit >= view_h:
+            log(f"ERROR: content bottom {limit:g}px is not above the slide height {view_h}px")
+            return 3
         # The page lives in a temp folder, so <base> points images back at the deck.
         probe = os.path.join(work, "probe.html")
         with open(probe, "w", encoding="utf-8") as f:
-            f.write(inject(page, head=base_tag(md_dir), body=PROBE))
+            f.write(inject(page, head=base_tag(md_dir), body=probe_body(limit)))
         rc, dom = run_chrome(chrome, work, ["--window-size=1280,720", "--dump-dom", pathlib.Path(probe).as_uri()],
                              lambda text: text.rstrip().endswith("</html>"), timeout)
         if rc:
@@ -636,9 +699,16 @@ def cmd_check(path, timeout=CHECK_TIMEOUT):
         if touch:
             warns += 1
             log(f"WARN C2 slide {n}: runs {touch['px']}px into the {touch['bar']}, near: {touch['text']!r}")
+        if row.get("low"):
+            fails += 1
+            log(f"FAIL C4 slide {n}: content reaches {row['low']['px']}px, below the content bottom {limit:g}px "
+                f"(by {row['low']['px'] - limit:.0f}px), near: {row['low']['text']!r}. "
+                f"Fix: move it up, cut a line, or make it smaller")
         if small:
             warns += 1
             log(f"WARN C3 slide {n}: {small['px']}px text is hard to read when projected, near: {small['text']!r}")
+    if limit is not None:
+        log(f"check: content bottom limit {limit:g}px")
     log(f"check: {len(rows)} slides, {fails} FAIL, {warns} WARN")
     return 4 if fails else 0
 
@@ -1023,6 +1093,52 @@ def run_selftest():
         else:
             os.environ["CHROME_PATH"] = saved
 
+    # content_bottom_setting: frontmatter key, CLI override, bad values
+    fm = "---\nmarp: true\ncontentBottom: 655\n---\n\n# T\n"
+    check("content_bottom: frontmatter 655 -> 655", content_bottom_setting(fm) == (655.0, None))
+    check("content_bottom: no key -> unset, so decks without it behave as before",
+          content_bottom_setting(head + "# T\n") == (None, None))
+    check("content_bottom: no frontmatter at all -> unset", content_bottom_setting("# T\n") == (None, None))
+    check("content_bottom: CLI wins over frontmatter", content_bottom_setting(fm, 600) == (600.0, None))
+    check("content_bottom: CLI value as text '640px' -> 640", content_bottom_setting("# T\n", "640px") == (640.0, None))
+    check("content_bottom: 655px and a trailing comment are fine",
+          content_bottom_setting("---\ncontentBottom: 655px # band top\n---\n") == (655.0, None))
+    check("content_bottom: quoted value is fine", content_bottom_setting("---\ncontentBottom: '640'\n---\n")[0] == 640.0)
+    check("content_bottom: double-quoted 655px -> 655",
+          content_bottom_setting('---\ncontentBottom: "655px"\n---\n') == (655.0, None))
+    check("content_bottom: '655 px' (space before the unit) -> 655",
+          content_bottom_setting("---\ncontentBottom: 655 px\n---\n") == (655.0, None))
+    check("content_bottom: CRLF line endings -> 655",
+          content_bottom_setting("---\r\nmarp: true\r\ncontentBottom: 655\r\n---\r\n\r\n# T\r\n") == (655.0, None))
+    check("content_bottom: text -> error", content_bottom_setting("---\ncontentBottom: abc\n---\n")[1] is not None)
+    check("content_bottom: zero -> error", content_bottom_setting(fm, 0)[1] is not None)
+    check("content_bottom: negative -> error", content_bottom_setting(fm, -5)[1] is not None)
+    check("content_bottom: nan -> error", content_bottom_setting(fm, "nan")[1] is not None)
+    check("content_bottom: inf -> error", content_bottom_setting(fm, "inf")[1] is not None)
+    check("content_bottom: key in the body, not the frontmatter -> ignored",
+          content_bottom_setting(head + "contentBottom: 500\n") == (None, None))
+    # A written key with an unreadable value must error (exit 3), never silently skip the check
+    check("content_bottom: empty value -> error", content_bottom_setting("---\ncontentBottom:\n---\n")[1] is not None)
+    check("content_bottom: comment-only value -> error",
+          content_bottom_setting("---\ncontentBottom: # band top\n---\n")[1] is not None)
+    check("content_bottom: key written twice -> error",
+          content_bottom_setting("---\ncontentBottom: 600\ncontentBottom: 655\n---\n")[1] is not None)
+
+    # probe_body: the limit reaches the page only when one is set
+    check("probe_body: no limit -> just the probe", probe_body(None) == PROBE)
+    check("probe_body: a limit is set before the probe",
+          probe_body(655.0) == "<script>window.slidesContentBottom=655.0;</script>" + PROBE)
+
+    with tempfile.TemporaryDirectory(prefix="slides selftest ") as tmp:
+        # A bad setting stops `check` with exit 3 before it looks for npx or a browser
+        bad = os.path.join(tmp, "bad.md")
+        write(bad, "---\nmarp: true\ncontentBottom: abc\n---\n\n# T\n")
+        check("check: unreadable frontmatter contentBottom -> exit 3", cmd_check(bad) == 3)
+        good = os.path.join(tmp, "good.md")
+        write(good, "# T\n")
+        check("check: unreadable --content-bottom -> exit 3", cmd_check(good, content_bottom="abc") == 3)
+        check("check: --content-bottom 0 -> exit 3", cmd_check(good, content_bottom="0") == 3)
+
     # find_npx: the return shape must be consistent, either (None, None) or (path, that path's directory)
     npx_path, npx_dir = find_npx()
     check("find_npx return shape is consistent",
@@ -1051,6 +1167,9 @@ def main():
     p_check = sub.add_parser("check", help="render every slide and report content that gets cut off")
     p_check.add_argument("file")
     p_check.add_argument("--timeout", type=int, default=CHECK_TIMEOUT)
+    p_check.add_argument("--content-bottom", metavar="PX",
+                         help="fail when visible content goes below this y position in slide pixels "
+                              "(overrides the frontmatter key contentBottom)")
 
     p_export = sub.add_parser("export", help="export a PDF with npx marp-cli")
     p_export.add_argument("file")
@@ -1075,7 +1194,7 @@ def main():
     elif args.command == "qa":
         sys.exit(cmd_qa(args.file))
     elif args.command == "check":
-        sys.exit(cmd_check(args.file, timeout=args.timeout))
+        sys.exit(cmd_check(args.file, timeout=args.timeout, content_bottom=args.content_bottom))
     elif args.command == "export":
         sys.exit(cmd_export(args.file, timeout=args.timeout, pptx=args.pptx))
     elif args.command == "verify":

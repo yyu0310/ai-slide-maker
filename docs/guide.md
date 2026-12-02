@@ -67,6 +67,8 @@ Each slide makes one point. `check` tells you whether content got cut off and su
 
 Save images in `assets/` as `p{page}_{topic}.png`, such as `p17_revenue.png`, so the folder matches the deck at a glance. If a path has a space, wrap it: `![](<my assets/chart.png>)`.
 
+If a background image has a colored band or a logo strip at the bottom, content that runs onto it looks wrong but is not cut off, so `check` stays quiet. Tell `check` where the band starts. Add the line `contentBottom: 640` at the top of the file, next to `marp: true`, or run `check` with `--content-bottom 640`. The number is a y position in slide pixels, and a 16:9 slide is 720 high. For an image 1080 px tall whose band starts at y = 960, it is 960 / 1080 * 720 = 640. Every slide whose text, image or filled box goes below that line is reported as C4. Without the setting, `check` works as before.
+
 ## Table or timeline
 
 - Use a table for comparisons and lists.
@@ -138,3 +140,4 @@ Once the full deck is stable, copy it and cut the copy down to a talk version. L
 | C1 | Content cut off at the edge of a slide | FAIL |
 | C2 | Content running into the header or footer | WARN |
 | C3 | Text under 16px, hard to read when projected | WARN |
+| C4 | Content below the line set by `contentBottom`, such as onto a band in the background image | FAIL |
