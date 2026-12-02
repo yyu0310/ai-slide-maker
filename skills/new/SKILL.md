@@ -50,9 +50,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/docs/guide.md` before you write a slide. Then:
 If the deck is for people outside the speaker's own circle, such as a teacher, a client or a review panel, also follow these:
 
 - Write in formal, written language: "estimated at three times the baseline", not "we figure it's about triple".
-- Keep long working-out off the slide: currency conversions, quoted prices, assumed percentages. The speaker says them aloud. Move notes like "our estimate" to the source line.
+- Keep long calculations off the slide: currency conversions, quoted prices, assumed percentages. The speaker says them aloud. Move notes like "our estimate" to the source line.
 - Write company and institution names in full. A short name can look like a typo.
-- Before you hand it over, look at every slide at full size, not only the overview. Body text should be large enough to read from the back, no table cell should hold a big empty area, and no line should end on a single word. Put each clause of a semicolon sentence on its own line. When a column has little in it, change the layout (number cards, a flow, a row of tags) instead of stretching equal columns.
+- Before you hand it over, look at every slide at full size, not only the overview. Body text should be large enough to read from the back, no table cell should be mostly empty, and no line should end on a single word. Put each clause of a semicolon sentence on its own line. When a column has little in it, change the layout (number cards, a flow, a row of tags) instead of stretching equal columns.
 
 After each part, run both checks and fix what they report:
 

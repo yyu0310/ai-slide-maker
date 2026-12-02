@@ -40,6 +40,6 @@ Fresh readers catch what you can't, because they have not seen how the deck was 
 
 4. Check claims against the source. For costs, prices, headcounts and dates, look at the original data if there is any. Readers only see the slides, and they sometimes assume numbers. The cold reader sees text only, so before you agree that a number has no subject, look at the slide: a picture or a card above it may name the subject.
 
-5. Merge the four reports. Remove duplicates, group by how serious they are, and keep each group to 5 items at most. Give each item one line with its slide number, the problem and the line number from `verify.md`. Take the cold reader's slides marked lost or partly, with the words they got stuck on, as items too. If it could say what the talk asks and answers, the main line works, and the partly slides are usually a term nobody explained. List what you dropped and why.
+5. Merge the four reports. Remove duplicates, group by how serious they are, and keep each group to 5 items at most. Give each item one line with its slide number, the problem and the line number from `verify.md`. Take the cold reader's slides marked lost or partly, with the words they got stuck on, as items too. If the cold reader could say what the talk asks and answers, the main line works, and its partly slides are usually a term nobody explained. List what you dropped and why.
 
 6. Stop and let the user decide on each item: change the slide, change the script, leave it, or just explain it. Apply their choices with the edit skill.
