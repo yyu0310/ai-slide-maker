@@ -84,6 +84,29 @@ BEGIN-SLIDES-{token}
 """
 
 
+# One alt text may hold one level of [brackets]. An attribute value may hold a ">" when it is quoted.
+ALT = r"(?:[^\[\]]|\[[^\]]*\])*"
+ATTRS = r"(?:[^>\"']|\"[^\"]*\"|'[^']*')*"
+IMG_INLINE_RE = re.compile(r"!\[" + ALT + r"\]\((?:[^()]|\([^()]*\))+\)")
+IMG_REF_RE = re.compile(r"!\[" + ALT + r"\]\[[^\]]*\]")  # ![alt][ref] and ![alt][]
+IMG_SHORT_RE = re.compile(r"!\[(" + ALT + r")\](?![(\[])")  # ![alt], a picture only when [alt]: path is defined
+IMG_TAG_RE = re.compile(r"<img\b" + ATTRS + ">", re.I)
+TAG_RE = re.compile(r"</?[A-Za-z]" + ATTRS + ">")  # "<" followed by a space or a digit is plain text
+DEFINITION_RE = re.compile(r"^ {0,3}\[([^\]\n]+)\]:[ \t]*\S.*$", re.M)  # [ref]: path "title", never shown
+
+
+def label_key(label):
+    return re.sub(r"\s+", " ", label.strip()).lower()
+
+
+def hide_pictures(block, labels):
+    """Every picture becomes [image]. Alt text, file names and titles are not on the slide."""
+    block = IMG_INLINE_RE.sub("[image]", block)
+    block = IMG_REF_RE.sub("[image]", block)
+    block = IMG_SHORT_RE.sub(lambda m: "[image]" if label_key(m.group(1)) in labels else m.group(0), block)
+    return IMG_TAG_RE.sub("[image]", block)
+
+
 def drop_unclosed_comment(block, number):
     """A <!-- with no --> hides the rest of its slide from the audience, so cut it here too, and say so."""
     outside_code = slides.blank(slides.FENCE_RE, slides.blank(slides.INLINE_CODE_RE, block))
@@ -98,17 +121,18 @@ def drop_unclosed_comment(block, number):
 def visible_slides(deck):
     """The text the audience can see on each slide, one string per slide.
 
-    No frontmatter, no <!-- --> speaker notes, no CSS. A picture becomes [image], because its
-    file name is not on the slide. This is all the cold reader is given.
+    No frontmatter, no <!-- --> speaker notes, no CSS, no [ref]: path lines. A picture becomes [image],
+    because its alt text, file name and title are not on the slide. This is all the cold reader is given.
     """
     text = deck.lstrip("\ufeff")
     shown = slides.blank(slides.STYLE_RE, slides.visible_text(text)).split("\n")
+    # A [ref]: path definition works from any slide, and none of them is shown
+    labels = {label_key(m.group(1)) for m in DEFINITION_RE.finditer("\n".join(shown))}
     out = []
     for number, (first, last) in enumerate(slides.slide_ranges(text), 1):
         block = drop_unclosed_comment("\n".join(shown[first - 1:last]), number)
-        block = slides.IMG_RE.sub("[image]", block)
-        block = re.sub(r"<img\b[^>]*>", "[image]", block, flags=re.I)
-        block = re.sub(r"<[^>]+>", "", block)
+        block = hide_pictures(DEFINITION_RE.sub("", block), labels)
+        block = TAG_RE.sub("", block)
         out.append(re.sub(r"\n{3,}", "\n\n", block).strip() or "(blank slide)")
     return out
 
@@ -407,6 +431,36 @@ def selftest():
             code_deck = visible_slides("# Notes\n\nStart a note with `<!--` in your own deck.\n")
         assert code_deck == ["# Notes\n\nStart a note with `<!--` in your own deck."], code_deck
         assert quiet.getvalue() == "", "a <!-- inside inline code is plain text, no warning"
+
+        # Pictures: neither the alt text, the file name nor the title is on the slide. Each source has its own canaries.
+        picture_cases = [
+            ('Before <img alt="a > ALT-CANARY-ONE b" src="FILE-CANARY-ONE.png"> after\n',
+             ["ALT-CANARY-ONE", "FILE-CANARY-ONE"], "Before [image] after"),
+            ("Before <img src='FILE-CANARY-TWO.png' alt='a > ALT-CANARY-TWO'> after\n",
+             ["ALT-CANARY-TWO", "FILE-CANARY-TWO"], "Before [image] after"),
+            ("Before ![a [ALT-CANARY-THREE] c](FILE-CANARY-THREE.png) after\n",
+             ["ALT-CANARY-THREE", "FILE-CANARY-THREE"], "Before [image] after"),
+            ('Before ![x](FILE-CANARY-FOUR.png "TITLE-CANARY-FOUR") after\n',
+             ["FILE-CANARY-FOUR", "TITLE-CANARY-FOUR"], "Before [image] after"),
+            ('Before ![ALT-CANARY-FIVE][ref] after\n\n[ref]: assets/FILE-CANARY-FIVE.png "TITLE-CANARY-FIVE"\n',
+             ["ALT-CANARY-FIVE", "FILE-CANARY-FIVE", "TITLE-CANARY-FIVE"], "Before [image] after"),
+            ("Before ![ALT-CANARY-SIX][] after\n\n[ALT-CANARY-SIX]: FILE-CANARY-SIX.png\n",
+             ["ALT-CANARY-SIX", "FILE-CANARY-SIX"], "Before [image] after"),
+            ("Before ![ALT-CANARY-SEVEN] after\n\n[ALT-CANARY-SEVEN]: FILE-CANARY-SEVEN.png\n",
+             ["ALT-CANARY-SEVEN", "FILE-CANARY-SEVEN"], "Before [image] after"),
+            ('Before <div title="TITLE-CANARY-EIGHT > x">Div text</div> after\n',
+             ["TITLE-CANARY-EIGHT"], "Before Div text after"),
+            # Text that only looks like a picture or a tag stays
+            ("Say ![wow] loudly\n", [], "Say ![wow] loudly"),
+            ("Revenue < cost and cost > price\n", [], "Revenue < cost and cost > price"),
+            ("Start a note with `<!--` and end it with `-->`.\n", [], "Start a note with `<!--` and end it with `-->`."),
+        ]
+        for source, canaries_here, expected in picture_cases:
+            got = visible_slides(source)
+            assert got == [expected], (source, got)
+            assert not [c for c in canaries_here if c in cold_prompt(source, COLD_AUDIENCE, "ab12cd34")], source
+        # A definition on another slide still belongs to the picture
+        assert visible_slides("![ALT-CANARY-NINE][r]\n\n---\n\n[r]: FILE-CANARY-NINE.png\n") == ["[image]", "(blank slide)"]
     print("selftest OK")
 
 
