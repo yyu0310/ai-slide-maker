@@ -16,7 +16,7 @@ Keep the single quotes around paths. If a path contains a single quote, ask the 
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/slides.py" map '<slides.md>'
    ```
 
-2. Read those lines, then make the change. If the user asks for a layout you have not used yet, read `${CLAUDE_PLUGIN_ROOT}/docs/guide.md` first.
+2. Read those lines, then make the change. If the user asks for a layout you have not used yet, read `${CLAUDE_PLUGIN_ROOT}/docs/guide.md` first. If the deck is for outside readers such as a teacher, a client or a review panel, keep the wording formal and follow the extra rules for outside readers in the "Build the deck" section of the new skill.
 
 3. For a change across the whole deck, search the file before and after, including the speaker notes. Show the user how many places changed. Leave a match alone if it means something else, and tell the user about it.
 
