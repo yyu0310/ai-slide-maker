@@ -464,6 +464,7 @@ def parse_probe(dom):
 
 CONTENT_BOTTOM_RE = re.compile(r"^contentBottom[ \t]*:[ \t]*['\"]?([^'\"\s#]+)(?:[ \t]*px)?['\"]?[ \t]*(?:#.*)?$", re.M)
 CONTENT_BOTTOM_KEY_RE = re.compile(r"^contentBottom[ \t]*:(.*)$", re.M)
+CONTENT_BOTTOM_LOOSE_RE = re.compile(r"^[ \t]*contentbottom[ \t]*:", re.M | re.I)  # any case, any indent
 
 
 def content_bottom_setting(text, cli_value=None):
@@ -478,8 +479,14 @@ def content_bottom_setting(text, cli_value=None):
         source = "--content-bottom"
     else:
         m = FRONTMATTER_RE.match(text.replace("\r\n", "\n"))  # CRLF decks: FRONTMATTER_RE needs \n
-        keys = CONTENT_BOTTOM_KEY_RE.findall(m.group(0)) if m else []
+        head = m.group(0) if m else ""
+        keys = CONTENT_BOTTOM_KEY_RE.findall(head)
         source = "frontmatter contentBottom"
+        # A key that is written, but not as contentBottom at the start of a line, would be taken for "not set"
+        wrong = [ln.strip() for ln in head.splitlines()
+                 if CONTENT_BOTTOM_LOOSE_RE.match(ln) and not CONTENT_BOTTOM_KEY_RE.match(ln)]
+        if wrong:
+            return None, f"{source}: found {wrong[0]!r}. Write it exactly as contentBottom: 655, with a capital B and nothing before it on the line"
         if not keys:
             return None, None
         if len(keys) > 1:
@@ -1124,6 +1131,20 @@ def run_selftest():
     check("content_bottom: key written twice -> error",
           content_bottom_setting("---\ncontentBottom: 600\ncontentBottom: 655\n---\n")[1] is not None)
 
+    # A key that is written but not as contentBottom at the start of a line must not be taken for "not set"
+    for label, line in [("lower case", "contentbottom: 655"), ("capital C", "ContentBottom: 655"),
+                        ("all capitals", "CONTENTBOTTOM: 655"), ("indented", "  contentBottom: 655"),
+                        ("tab indented", "\tcontentBottom: 655")]:
+        got = content_bottom_setting(f"---\nmarp: true\n{line}\n---\n\n# T\n")
+        check(f"content_bottom: {label} key -> error that shows the right spelling",
+              got[0] is None and got[1] is not None and "contentBottom: 655" in got[1])
+    check("content_bottom: a misspelled key next to a right one -> error",
+          content_bottom_setting("---\ncontentBottom: 655\ncontentbottom: 600\n---\n")[1] is not None)
+    check("content_bottom: --content-bottom still wins over a misspelled key",
+          content_bottom_setting("---\ncontentbottom: 655\n---\n", 640) == (640.0, None))
+    check("content_bottom: a misspelled key in the body is ignored",
+          content_bottom_setting(head + "contentbottom: 500\n") == (None, None))
+
     # probe_body: the limit reaches the page only when one is set
     check("probe_body: no limit -> just the probe", probe_body(None) == PROBE)
     check("probe_body: a limit is set before the probe",
@@ -1138,6 +1159,9 @@ def run_selftest():
         write(good, "# T\n")
         check("check: unreadable --content-bottom -> exit 3", cmd_check(good, content_bottom="abc") == 3)
         check("check: --content-bottom 0 -> exit 3", cmd_check(good, content_bottom="0") == 3)
+        typo = os.path.join(tmp, "typo.md")
+        write(typo, "---\nmarp: true\ncontentbottom: 655\n---\n\n# T\n")
+        check("check: a misspelled contentBottom key -> exit 3", cmd_check(typo) == 3)
 
     # find_npx: the return shape must be consistent, either (None, None) or (path, that path's directory)
     npx_path, npx_dir = find_npx()

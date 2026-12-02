@@ -44,7 +44,7 @@ The first run downloads the slide tool through `npx`. It needs Python 3, Node.js
 | --- | --- | --- |
 | 0 | Success | Carry on |
 | 2 | `npx` or the browser failed or timed out | Show the error, then check the network and retry with `--timeout 600` |
-| 3 | File missing, not a `.md`, or a `contentBottom` value that can't be read | Ask the user for the right file or value |
+| 3 | File missing, not a `.md`, or a `contentBottom` line that can't be read or is misspelled | Ask the user for the right file or value |
 | 4 | A check found problems | Show them and stop |
 | 5 | `npx` or the browser is missing | Tell the user to install Node.js or Chrome, or set `CHROME_PATH` |
 
